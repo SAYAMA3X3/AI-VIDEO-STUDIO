@@ -7,11 +7,12 @@ Estudio cinematográfico digital con inteligencia artificial.
 - **Asistente creativo** en español, con la API real de Claude: convierte una idea en guion, personajes, escenas y diálogos. Escribe en vivo, se puede detener y reintentar, y sigue trabajando aunque recargues la página.
 - **Parámetros** de formato, duración, género, estilo, acento de los diálogos (neutro o dominicano) y resolución, que el asistente tiene en cuenta.
 - **Imágenes de referencia** (JPG, PNG o WebP) que el asistente ve, con vista previa en el encuadre elegido.
-- **Guion** editable dentro de cada proyecto.
+- **Etapas con aprobación**: guion, personajes y escenas se revisan y aprueban una por una y en orden. Nada avanza ni gasta sin tu visto bueno. Una etapa aprobada se puede reabrir; las siguientes conservan su contenido y piden otra aprobación.
+- **Fichas de personajes y escenas** editables, que puedes escribir tú o pedir al asistente. Antes de cada generación ves su costo aproximado, y puedes detenerla, reintentarla o pedir cambios.
 - **Guardado automático**: reintenta si se cae la conexión y avisa si el proyecto cambió en otra ventana.
 - **Biblioteca** de proyectos e **historial** de generaciones con estado, errores y costo estimado.
 
-Todavía no hay generación de imágenes, video ni voces, ni editor o exportación. Por eso no aparecen botones para ello.
+Todavía no hay generación de imágenes, video ni voces, ni editor o exportación. Esas etapas aparecen en la tira como «Próximamente», sin botones.
 
 ## Ponerlo en marcha
 
@@ -41,6 +42,7 @@ El estudio solo es accesible desde tu equipo. No lo publiques en internet sin a�
 | Archivos | Carpeta local, detrás de `backend/app/storage.py` para poder pasar a la nube. |
 
 - Un asistente nuevo implementa la interfaz de `backend/app/assistant/base.py`.
+- Las etapas están en `backend/app/stages.py`. Los campos de cada ficha se definen en `schemas.py` y las instrucciones para generarla, en `assistant/stage_writer.py`.
 - La tabla `generations` registra cada intento con su proveedor, estado y costo, y está pensada para guardar también los de imagen, video y voz.
 - Los colores y la tipografía se cambian en `frontend/src/app/globals.css`.
 - Redis, Celery y FFmpeg llegarán con la generación de video, que es cuando hacen falta.

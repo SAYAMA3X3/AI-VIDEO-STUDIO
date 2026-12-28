@@ -29,12 +29,41 @@ class Project(Base):
     title: Mapped[str] = mapped_column(String(160))
     parameters: Mapped[dict[str, Any]] = mapped_column(JSONB)
     script: Mapped[str] = mapped_column(Text, default="")
+    # El guion lleva su propia versión: lo cambian la persona y el asistente.
+    script_version: Mapped[int] = mapped_column(default=1, server_default="1")
+    # Cuántas etapas, en orden, están aprobadas.
+    approved_stages: Mapped[int] = mapped_column(default=0, server_default="0")
     draft: Mapped[str] = mapped_column(Text, default="")
     # Sube con cada guardado; evita que dos pestañas se pisen los cambios.
     version: Mapped[int] = mapped_column(default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), index=True
+    )
+
+
+class StageItem:
+    """Ficha editable de una etapa. Los campos de `data` se validan en schemas.py."""
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    position: Mapped[int]
+    version: Mapped[int] = mapped_column(default=1)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class Character(StageItem, Base):
+    __tablename__ = "characters"
+
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
+    )
+
+
+class Scene(StageItem, Base):
+    __tablename__ = "scenes"
+
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
     )
 
 
@@ -90,7 +119,7 @@ class Generation(Base):
         ForeignKey("messages.id", ondelete="SET NULL"), index=True
     )
     project_title: Mapped[str] = mapped_column(String(160))
-    kind: Mapped[str] = mapped_column(String(32))  # assistant; más adelante image, video, voice…
+    kind: Mapped[str] = mapped_column(String(32))  # assistant, script, characters, scenes
     provider: Mapped[str] = mapped_column(String(32))
     model: Mapped[str] = mapped_column(String(80))
     status: Mapped[str] = mapped_column(String(16))  # running | complete | error | cancelled

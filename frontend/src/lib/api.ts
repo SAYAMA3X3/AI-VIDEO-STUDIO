@@ -1,4 +1,14 @@
-import type { Asset, Changes, Message, Project, ProjectDetail } from "./types";
+import type {
+  Asset,
+  Changes,
+  Generation,
+  Item,
+  ItemKind,
+  Message,
+  Project,
+  ProjectDetail,
+  StageId,
+} from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -58,11 +68,38 @@ export const createProject = (body: { title?: string; draft?: string }) =>
 
 export const getProject = (id: string) => api<ProjectDetail>(`/projects/${id}`);
 
+/** Los guardados terminan aunque se cierre la página, si caben. */
+const save = <T>(path: string, body: unknown) =>
+  api<T>(path, json("PATCH", body, { keepalive: fitsKeepalive(body) }));
+
 export const saveProject = (id: string, version: number, changes: Changes) =>
-  api<Project>(
-    `/projects/${id}`,
-    json("PATCH", { version, ...changes }, { keepalive: fitsKeepalive(changes) }),
-  );
+  save<Project>(`/projects/${id}`, { version, ...changes });
+
+export const saveScript = (id: string, version: number, script: string) =>
+  save<Project>(`/projects/${id}/script`, { version, script });
+
+export const saveItem = <Data>(kind: ItemKind, id: string, version: number, data: Partial<Data>) =>
+  save<Item<Data>>(`/${kind}/${id}`, { version, data });
+
+export const createItem = <Data>(projectId: string, kind: ItemKind) =>
+  api<Item<Data>>(`/projects/${projectId}/${kind}`, { method: "POST" });
+
+export const deleteItem = (kind: ItemKind, id: string) =>
+  api<null>(`/${kind}/${id}`, { method: "DELETE" });
+
+export const orderItems = (projectId: string, kind: ItemKind, ids: string[]) =>
+  api<null>(`/projects/${projectId}/${kind}/order`, json("PUT", { ids }));
+
+export const setApproval = (projectId: string, stage: StageId, action: "approve" | "reopen") =>
+  api<Project>(`/projects/${projectId}/stages/${stage}/${action}`, { method: "POST" });
+
+export const generateStage = (projectId: string, stage: StageId, instructions: string) =>
+  api<Generation>(`/projects/${projectId}/stages/${stage}/generate`, json("POST", { instructions }));
+
+export const getGeneration = (id: string) => api<Generation>(`/generations/${id}`);
+
+export const cancelGeneration = (id: string) =>
+  api<null>(`/generations/${id}/cancel`, { method: "POST" });
 
 export const deleteProject = (id: string) => api<null>(`/projects/${id}`, { method: "DELETE" });
 

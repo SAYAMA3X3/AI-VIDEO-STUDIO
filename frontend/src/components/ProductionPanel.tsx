@@ -4,31 +4,21 @@ import { ACCENTS, ASPECTS, duration, frameSize, GENRES, LOOKS } from "@/lib/form
 import { assetUrl } from "@/lib/api";
 import type { AspectRatio, Asset, Parameters } from "@/lib/types";
 
-export type PanelTab = "parameters" | "script";
-
 export function ProductionPanel({
-  tab,
-  onTab,
   parameters,
   onParameters,
-  script,
-  onScript,
   assets,
   selected,
   onSelect,
 }: {
-  tab: PanelTab;
-  onTab: (tab: PanelTab) => void;
   parameters: Parameters;
   onParameters: (parameters: Parameters) => void;
-  script: string;
-  onScript: (script: string) => void;
   assets: Asset[];
   selected: Asset | null;
   onSelect: (asset: Asset) => void;
 }) {
   return (
-    <div className="mx-auto flex min-h-full max-w-2xl flex-col">
+    <div className="mx-auto max-w-2xl">
       <Monitor parameters={parameters} asset={selected} />
       {assets.length > 1 && (
         <ul aria-label="Referencias del proyecto" className="flex gap-2 overflow-x-auto px-4 pb-4">
@@ -50,48 +40,7 @@ export function ProductionPanel({
           ))}
         </ul>
       )}
-      <div className="flex gap-1 border-b border-line px-4">
-        {(
-          [
-            ["parameters", "Parámetros"],
-            ["script", "Guion"],
-          ] as const
-        ).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={tab === value}
-            onClick={() => onTab(value)}
-            className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-medium transition-colors ${
-              tab === value
-                ? "border-silver text-ink"
-                : "border-transparent text-muted hover:text-ink"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {tab === "parameters" ? (
-        <ParametersForm value={parameters} onChange={onParameters} />
-      ) : (
-        <div className="flex flex-1 flex-col p-4">
-          <label htmlFor="script" className="sr-only">
-            Guion
-          </label>
-          <textarea
-            id="script"
-            value={script}
-            maxLength={500000}
-            onChange={(event) => onScript(event.target.value)}
-            placeholder="Escribe aquí el guion o trae una respuesta del asistente con «Usar como guion»."
-            className="min-h-96 flex-1 resize-none rounded-md bg-paper p-4 font-script leading-relaxed text-on-gold placeholder:text-on-gold/70"
-          />
-          <p className="mt-2 text-sm text-muted">
-            El asistente tiene en cuenta este guion en cada respuesta.
-          </p>
-        </div>
-      )}
+      <ParametersForm value={parameters} onChange={onParameters} />
     </div>
   );
 }

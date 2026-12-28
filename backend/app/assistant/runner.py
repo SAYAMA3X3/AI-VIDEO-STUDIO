@@ -10,36 +10,18 @@ import logging
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
+from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import update
 
 from ..db import SessionLocal
 from ..models import Generation, Message, Project
-from ..schemas import Parameters
-from ..storage import get_storage, vision_key
-from .base import Assistant, AssistantError, AssistantRequest, Finished, TextDelta, Turn
+from .base import Assistant, AssistantError, AssistantRequest, Finished, TextDelta
+from .context import describe, load_items, load_turns
 
 log = logging.getLogger(__name__)
 
 INTERRUPTED = "El servidor se detuvo antes de terminar la respuesta."
-
-GENRES = {
-    "accion": "acción",
-    "drama": "drama",
-    "romance": "romance",
-    "suspenso": "suspenso",
-    "ciencia_ficcion": "ciencia ficción",
-    "documental": "documental",
-}
-LOOKS = {
-    "cinematografico": "cinematográfico fotorrealista",
-    "documental": "documental realista",
-}
-
-ACCENTS = {
-    "neutro": "español latino neutro",
-    "dominicano": "español dominicano",
-}
 
 
 class Run:
@@ -156,41 +138,26 @@ async def _build_request(message_id: uuid.UUID) -> AssistantRequest:
     async with SessionLocal() as session:
         reply = await session.get_one(Message, message_id)
         project = await session.get_one(Project, reply.project_id)
-        history = await session.scalars(
-            select(Message)
-            .where(Message.project_id == project.id, Message.seq < reply.seq)
-            .order_by(Message.seq)
-        )
-        turns = []
-        for message in history:
-            # Un intento fallido no forma parte de la conversación; uno detenido, sí.
-            if message.role == "assistant" and (
-                message.status not in ("complete", "cancelled") or not message.content.strip()
-            ):
-                continue
-            images = [
-                await asyncio.to_thread(get_storage().read, vision_key(asset.id))
-                for asset in message.assets
-            ]
-            turns.append(Turn(message.role, message.content.strip(), images))  # type: ignore[arg-type]
+        turns = await load_turns(session, project.id, before_seq=reply.seq)
+        characters, scenes = await load_items(session, project.id)
+        return AssistantRequest(turns, describe(project, characters, scenes))
 
-        p = Parameters.model_validate(project.parameters)
-        minutes, seconds = divmod(p.duration_seconds, 60)
-        context = (
-            "Ficha actual del proyecto\n"
-            f"- Título: {project.title}\n"
-            f"- Formato: {p.aspect_ratio}\n"
-            f"- Duración total: {minutes} min {seconds:02d} s\n"
-            f"- Género: {GENRES[p.genre]}\n"
-            f"- Estilo visual: {LOOKS[p.look]}\n"
-            f"- Resolución de entrega: {p.resolution}\n"
-            f"- Acento de los diálogos: {ACCENTS[p.accent]}\n\n"
-        )
-        if project.script.strip():
-            context += f"Guion guardado en el proyecto:\n<guion>\n{project.script}\n</guion>"
-        else:
-            context += "Todavía no hay guion guardado en el proyecto."
-        return AssistantRequest(turns, context)
+
+def generation_result(status: str, error: str | None, finished: Finished | None) -> dict[str, Any]:
+    """Valores con los que se cierra un intento, incluido su costo si se conoce."""
+    values: dict[str, Any] = {
+        "status": status,
+        "error": error,
+        "finished_at": datetime.now(UTC),
+    }
+    if finished:
+        values |= {
+            "model": finished.model,
+            "input_tokens": finished.input_tokens,
+            "output_tokens": finished.output_tokens,
+            "cost_usd": finished.cost_usd,
+        }
+    return values
 
 
 async def _save_result(
@@ -207,16 +174,10 @@ async def _save_result(
             .where(Message.id == message_id)
             .values(content=text, status=status, error=error)
         )
-        values = {"status": status, "error": error, "finished_at": datetime.now(UTC)}
-        if finished:
-            values |= {
-                "model": finished.model,
-                "input_tokens": finished.input_tokens,
-                "output_tokens": finished.output_tokens,
-                "cost_usd": finished.cost_usd,
-            }
         await session.execute(
-            update(Generation).where(Generation.id == generation_id).values(**values)
+            update(Generation)
+            .where(Generation.id == generation_id)
+            .values(**generation_result(status, error, finished))
         )
 
 
