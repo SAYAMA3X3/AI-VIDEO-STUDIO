@@ -40,7 +40,7 @@ export function ProductionPanel({
                 aria-label={`Ver ${asset.filename}`}
                 aria-pressed={asset.id === selected?.id}
                 className={`block overflow-hidden rounded border-2 ${
-                  asset.id === selected?.id ? "border-gold" : "border-transparent"
+                  asset.id === selected?.id ? "border-silver" : "border-transparent"
                 }`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -64,7 +64,7 @@ export function ProductionPanel({
             onClick={() => onTab(value)}
             className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-medium transition-colors ${
               tab === value
-                ? "border-gold text-ink"
+                ? "border-silver text-ink"
                 : "border-transparent text-muted hover:text-ink"
             }`}
           >
@@ -85,7 +85,7 @@ export function ProductionPanel({
             maxLength={500000}
             onChange={(event) => onScript(event.target.value)}
             placeholder="Escribe aquí el guion o trae una respuesta del asistente con «Usar como guion»."
-            className="field min-h-96 flex-1 resize-none leading-relaxed"
+            className="min-h-96 flex-1 resize-none rounded-md bg-paper p-4 font-script leading-relaxed text-on-gold placeholder:text-on-gold/70"
           />
           <p className="mt-2 text-sm text-muted">
             El asistente tiene en cuenta este guion en cada respuesta.
@@ -162,7 +162,7 @@ function ParametersForm({
                 key={ratio}
                 title={ASPECTS[ratio].hint}
                 className={`flex cursor-pointer flex-col items-center gap-2 rounded-md border px-2 py-3 text-center text-sm transition-colors has-focus-visible:outline-2 has-focus-visible:outline-gold ${
-                  active ? "border-gold bg-gold/8" : "border-line hover:border-muted"
+                  active ? "border-silver bg-raised" : "border-line hover:border-muted"
                 }`}
               >
                 <input
@@ -174,7 +174,7 @@ function ParametersForm({
                 />
                 <span className="flex h-8 items-center" aria-hidden>
                   <span
-                    className={`block border-2 ${active ? "border-gold" : "border-muted"}`}
+                    className={`block border-2 ${active ? "border-silver" : "border-muted"}`}
                     style={{
                       aspectRatio: ASPECTS[ratio].css,
                       height: ratio === "9:16" ? 32 : ratio === "1:1" ? 26 : 20,
@@ -208,7 +208,7 @@ function ParametersForm({
           step={15}
           value={value.duration_seconds}
           onChange={(event) => onChange({ ...value, duration_seconds: Number(event.target.value) })}
-          className="w-full accent-gold"
+          className="w-full accent-silver"
         />
         <div className="flex justify-between text-sm text-muted tabular-nums" aria-hidden>
           <span>0:15</span>

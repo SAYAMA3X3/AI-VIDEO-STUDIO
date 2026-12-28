@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: "Estudio cinematográfico digital con inteligencia artificial.",
 };
 
-export const viewport: Viewport = { themeColor: "#0d0e10" };
+export const viewport: Viewport = { themeColor: "#121314" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

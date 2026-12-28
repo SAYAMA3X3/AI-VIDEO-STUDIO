@@ -38,7 +38,7 @@ export function NewProduction() {
 
   return (
     <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center gap-6 px-4 py-10 sm:px-8">
-      <h1 className="wide text-4xl leading-[1.05] font-bold text-balance sm:text-6xl">
+      <h1 className="title text-4xl leading-[1.05] text-balance sm:text-6xl">
         ¿Qué vamos a rodar?
       </h1>
       <form

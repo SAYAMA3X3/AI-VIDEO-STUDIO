@@ -29,8 +29,8 @@ function Sidebar() {
   const { data: projects } = useSWR<ProjectSummary[]>("/projects");
 
   return (
-    <aside className="flex shrink-0 items-center justify-between border-b border-line bg-panel px-3 py-2 lg:w-60 lg:flex-col lg:items-stretch lg:justify-start lg:gap-6 lg:border-r lg:border-b-0 lg:py-5">
-      <Link href="/" className="wide flex items-center gap-2.5 px-2 font-bold">
+    <aside className="flex shrink-0 items-center justify-between border-b border-line bg-panel px-3 py-2 lg:w-53 lg:flex-col lg:items-stretch lg:justify-start lg:gap-6 lg:border-r lg:border-b-0 lg:py-5">
+      <Link href="/" className="title flex items-center gap-2.5 px-2">
         <Clapperboard className="size-5 text-gold" aria-hidden />
         <span className="max-sm:sr-only">AI Video Studio</span>
       </Link>
@@ -44,7 +44,7 @@ function Sidebar() {
               aria-current={active ? "page" : undefined}
               aria-label={label}
               className={`flex min-h-10 min-w-10 items-center justify-center gap-3 rounded-md px-3 text-sm font-medium transition-colors lg:justify-start ${
-                active ? "bg-raised text-gold-bright" : "text-silver hover:bg-raised hover:text-ink"
+                active ? "bg-raised text-ink" : "text-silver hover:bg-raised hover:text-ink"
               }`}
             >
               <Icon className="size-4.5 shrink-0" aria-hidden />

@@ -29,7 +29,7 @@ export function Dialog({
       }}
       className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-lg border border-line bg-panel p-6 text-ink"
     >
-      <h2 className="wide text-lg font-semibold">{title}</h2>
+      <h2 className="title text-2xl">{title}</h2>
       <div className="mt-2 text-silver">{children}</div>
       <div className="mt-6 flex flex-wrap justify-end gap-2">{actions}</div>
     </dialog>
@@ -81,7 +81,7 @@ export function Page({
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8 lg:py-12">
       <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="wide text-3xl font-bold">{title}</h1>
+        <h1 className="title text-3xl">{title}</h1>
         {aside}
       </header>
       {children}

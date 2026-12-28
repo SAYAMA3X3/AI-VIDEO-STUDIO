@@ -45,7 +45,7 @@ export function Conversation({
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-8">
         {count === 0 && (
           <div className="max-w-md py-8">
-            <h2 className="wide text-2xl font-semibold text-balance">Cuéntame la historia</h2>
+            <h2 className="title text-2xl text-balance">Cuéntame la historia</h2>
             <p className="mt-2 text-silver">
               Describe la idea y el asistente propondrá guion, personajes y escenas según los
               parámetros del proyecto. Puedes adjuntar imágenes de referencia.

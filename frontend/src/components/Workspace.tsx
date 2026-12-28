@@ -206,7 +206,7 @@ export function Workspace({
               setTitle("Producción sin título");
               change({ title: "Producción sin título" });
             }}
-            className="wide -mx-2 w-full truncate rounded-md bg-transparent px-2 py-1 text-lg font-semibold hover:bg-raised"
+            className="title -mx-2 w-full truncate rounded-md bg-transparent px-2 py-1 text-2xl hover:bg-raised"
           />
         </label>
         <span className="text-sm text-muted tabular-nums" title="Gasto estimado del proyecto">
@@ -226,7 +226,7 @@ export function Workspace({
               aria-pressed={view === value}
               onClick={() => setView(value)}
               className={`flex min-h-9 flex-1 items-center justify-center gap-2 rounded text-sm font-medium transition-colors ${
-                view === value ? "bg-raised text-gold-bright" : "text-silver"
+                view === value ? "bg-raised text-ink" : "text-silver"
               }`}
             >
               <Icon className="size-4" aria-hidden />
