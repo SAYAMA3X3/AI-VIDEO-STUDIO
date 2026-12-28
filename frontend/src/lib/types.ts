@@ -34,13 +34,62 @@ export interface Project {
   title: string;
   parameters: Parameters;
   script: string;
+  script_version: number;
+  /** Cuántas etapas, en orden, están aprobadas. */
+  approved_stages: number;
   draft: string;
   version: number;
   created_at: string;
   updated_at: string;
 }
 
+export type StageId = "script" | "characters" | "scenes";
+
+export interface CharacterData {
+  name: string;
+  role: string;
+  on_screen: boolean;
+  age: string;
+  face: string;
+  front_view: string;
+  side_view: string;
+  body: string;
+  features: string;
+  wardrobe: string;
+  voice: string;
+  expressions: string;
+  identity: string;
+}
+
+export interface SceneData {
+  title: string;
+  duration_seconds: number;
+  description: string;
+  character_ids: string[];
+  dialogue: string;
+  camera: string;
+  lighting: string;
+  ambience: string;
+  image_prompt: string;
+  animation_prompt: string;
+}
+
+/** Ficha editable de una etapa, con su propia versión. */
+export interface Item<Data> {
+  id: string;
+  version: number;
+  data: Data;
+}
+
+export type Character = Item<CharacterData>;
+export type Scene = Item<SceneData>;
+export type ItemKind = "characters" | "scenes";
+
 export interface ProjectDetail extends Project {
+  characters: Character[];
+  scenes: Scene[];
+  /** Último intento de generar cada etapa. */
+  jobs: Generation[];
   messages: Message[];
   assets: Asset[];
   cost_usd: number;
@@ -87,4 +136,4 @@ export interface StudioStatus {
 }
 
 /** Campos que el guardado automático envía al servidor. */
-export type Changes = Partial<Pick<Project, "title" | "parameters" | "script" | "draft">>;
+export type Changes = Partial<Pick<Project, "title" | "parameters" | "draft">>;

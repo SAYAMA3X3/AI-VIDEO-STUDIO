@@ -4,21 +4,29 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..assistant.context import load_items
+from ..assistant.jobs import stage_jobs
 from ..assistant.runner import runner
 from ..db import get_session
 from ..models import Asset, Generation, Message, Project
 from ..schemas import (
     AssetOut,
+    CharacterOut,
+    GenerationOut,
     MessageOut,
     ProjectCreate,
     ProjectDetail,
     ProjectOut,
     ProjectPatch,
     ProjectSummary,
+    SceneOut,
 )
+from ..stages import STAGE_IDS
 from ..storage import delete_asset_files
 
 router = APIRouter(prefix="/api/projects", tags=["proyectos"])
@@ -93,11 +101,32 @@ async def get_project(
     assets = await session.scalars(
         select(Asset).where(Asset.project_id == project.id).order_by(Asset.created_at)
     )
+    characters, scenes = await load_items(session, project.id)
+    jobs = await session.scalars(
+        select(Generation)
+        .where(Generation.project_id == project.id, Generation.kind.in_(STAGE_IDS))
+        .order_by(Generation.kind, Generation.started_at.desc())
+        .ext(distinct_on(Generation.kind))
+    )
     return ProjectDetail(
         **ProjectOut.model_validate(project).model_dump(),
         messages=[MessageOut.model_validate(m) for m in messages],
         assets=[AssetOut.model_validate(a) for a in assets],
+        characters=[CharacterOut.model_validate(c) for c in characters],
+        scenes=[SceneOut.model_validate(s) for s in scenes],
+        jobs=[GenerationOut.model_validate(j) for j in jobs],
         cost_usd=await project_cost(session, project.id),
+    )
+
+
+def conflict(current: BaseModel) -> JSONResponse:
+    """La versión de partida ya no es la guardada: se devuelve la actual para poder elegir."""
+    return JSONResponse(
+        status_code=409,
+        content={
+            "detail": "El proyecto cambió en otra ventana.",
+            "current": jsonable_encoder(current),
+        },
     )
 
 
@@ -119,13 +148,7 @@ async def save_project(
     )
     if saved is None:
         await session.refresh(project)
-        return JSONResponse(
-            status_code=409,
-            content={
-                "detail": "El proyecto cambió en otra ventana.",
-                "project": jsonable_encoder(ProjectOut.model_validate(project)),
-            },
-        )
+        return conflict(ProjectOut.model_validate(project))
     await session.commit()
     return saved
 
@@ -138,6 +161,12 @@ async def delete_project(
         select(Message.id).where(Message.project_id == project.id, Message.status == "streaming")
     )
     await runner.cancel_and_wait(list(running))
+    jobs = await session.scalars(
+        select(Generation.id).where(
+            Generation.project_id == project.id, Generation.status == "running"
+        )
+    )
+    await stage_jobs.cancel_and_wait(list(jobs))
     asset_ids = list(await session.scalars(select(Asset.id).where(Asset.project_id == project.id)))
     await session.delete(project)
     await session.commit()

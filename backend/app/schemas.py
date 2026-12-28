@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 
@@ -31,6 +31,47 @@ class Parameters(BaseModel):
     accent: Literal["neutro", "dominicano"] = "neutro"
 
 
+Line = Annotated[CleanStr, Field(max_length=300)]
+Text = Annotated[CleanStr, Field(max_length=4000)]
+
+
+class CharacterData(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=120),
+        BeforeValidator(_without_nul),
+    ] = "Personaje nuevo"
+    role: Line = ""
+    on_screen: bool = True
+    age: Line = ""
+    face: Text = ""
+    front_view: Text = ""
+    side_view: Text = ""
+    body: Text = ""
+    features: Text = ""
+    wardrobe: Text = ""
+    voice: Text = ""
+    expressions: Text = ""
+    identity: Text = ""
+
+
+class SceneData(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: Line = ""
+    duration_seconds: int = Field(default=8, ge=1, le=60)
+    description: Text = ""
+    character_ids: list[uuid.UUID] = Field(default=[], max_length=50)
+    dialogue: Text = ""
+    camera: Text = ""
+    lighting: Text = ""
+    ambience: Text = ""
+    image_prompt: Text = ""
+    animation_prompt: Text = ""
+
+
 class ProjectCreate(BaseModel):
     title: Title = "Producción sin título"
     draft: CleanStr = Field(default="", max_length=20_000)
@@ -45,8 +86,27 @@ class ProjectPatch(BaseModel):
     version: int
     title: Title | None = None
     parameters: Parameters | None = None
-    script: CleanStr | None = Field(default=None, max_length=500_000)
     draft: CleanStr | None = Field(default=None, max_length=20_000)
+
+
+class ScriptPatch(BaseModel):
+    version: int
+    script: CleanStr = Field(max_length=500_000)
+
+
+class ItemPatch(BaseModel):
+    """Campos de una ficha que cambiaron, junto a la versión de partida."""
+
+    version: int
+    data: dict[str, Any]
+
+
+class OrderIn(BaseModel):
+    ids: list[uuid.UUID]
+
+
+class GenerateIn(BaseModel):
+    instructions: CleanStr = Field(default="", max_length=4000)
 
 
 class FromORM(BaseModel):
@@ -78,13 +138,31 @@ class ProjectOut(FromORM):
     title: str
     parameters: Parameters
     script: str
+    script_version: int
+    approved_stages: int
     draft: str
     version: int
     created_at: datetime
     updated_at: datetime
 
 
+class CharacterOut(FromORM):
+    id: uuid.UUID
+    version: int
+    data: CharacterData
+
+
+class SceneOut(FromORM):
+    id: uuid.UUID
+    version: int
+    data: SceneData
+
+
 class ProjectDetail(ProjectOut):
+    characters: list[CharacterOut]
+    scenes: list[SceneOut]
+    # Último intento de generar cada etapa.
+    jobs: list["GenerationOut"]
     messages: list[MessageOut]
     assets: list[AssetOut]
     cost_usd: float
@@ -128,6 +206,10 @@ class GenerationOut(FromORM):
     error: str | None
     started_at: datetime
     finished_at: datetime | None
+
+
+class EstimateOut(BaseModel):
+    cost_usd: float | None
 
 
 class HistoryOut(BaseModel):

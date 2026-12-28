@@ -1,25 +1,21 @@
 import { ApiError, fitsKeepalive } from "./api";
-import type { Changes, Project } from "./types";
-
 export type SaveState =
   | { kind: "saved" }
   | { kind: "pending" }
   | { kind: "saving" }
   | { kind: "retrying"; message: string }
-  | { kind: "conflict"; theirs: Project }
+  | { kind: "conflict"; version: number }
   | { kind: "failed"; message: string };
-
-type Save = (version: number, changes: Changes) => Promise<Project>;
 
 const DELAY = 700;
 const MAX_BACKOFF = 30_000;
 
 /**
- * Guardado automático de un proyecto. Junta los cambios seguidos en un solo envío, los manda
+ * Guardado automático de algo con versión: el proyecto, su guion o una ficha. Junta los cambios seguidos en un solo envío, los manda
  * de uno en uno y nunca los descarta: si falla la conexión, los conserva y reintenta.
  */
-export class Autosaver {
-  private changes: Changes = {};
+export class Autosaver<Changes extends object, Saved> {
+  private changes: Partial<Changes> = {};
   private timer: ReturnType<typeof setTimeout> | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   private failures = 0;
@@ -27,7 +23,8 @@ export class Autosaver {
 
   constructor(
     private version: number,
-    private readonly save: Save,
+    private readonly save: (version: number, changes: Partial<Changes>) => Promise<Saved>,
+    private readonly versionOf: (saved: Saved) => number,
     private readonly onState: (state: SaveState) => void = () => {},
   ) {}
 
@@ -41,7 +38,7 @@ export class Autosaver {
     return this.state.kind === "pending" && fitsKeepalive(this.changes);
   }
 
-  change(changes: Changes) {
+  change(changes: Partial<Changes>) {
     this.changes = { ...this.changes, ...changes };
     if (this.state.kind === "conflict") return; // Espera a que la persona elija.
     if (this.state.kind !== "retrying") this.set({ kind: "pending" });
@@ -59,18 +56,24 @@ export class Autosaver {
    * Ejecuta una operación que también cambia la versión del proyecto, sin que se cruce
    * con un guardado.
    */
-  exclusive<T extends { project: Project }>(operation: () => Promise<T>): Promise<T> {
+  exclusive<T>(operation: () => Promise<T>, savedIn: (result: T) => Saved): Promise<T> {
     return this.enqueue(async () => {
       const result = await operation();
-      this.version = result.project.version;
+      this.version = this.versionOf(savedIn(result));
       return result;
     });
+  }
+
+  /** Olvida lo pendiente: lo que guardaba ya no existe o se volvió a cargar. */
+  discard() {
+    this.clear();
+    this.changes = {};
   }
 
   /** Conflicto: se quedan los cambios de esta ventana. */
   keepMine() {
     if (this.state.kind !== "conflict") return;
-    this.version = this.state.theirs.version;
+    this.version = this.state.version;
     this.set({ kind: "pending" });
     void this.flush();
   }
@@ -82,7 +85,7 @@ export class Autosaver {
       this.changes = {};
       this.set({ kind: "saving" });
       try {
-        this.version = (await this.save(this.version, sending)).version;
+        this.version = this.versionOf(await this.save(this.version, sending));
         this.failures = 0;
       } catch (error) {
         // Lo escrito mientras tanto es más reciente que lo que no se pudo enviar.
@@ -98,8 +101,8 @@ export class Autosaver {
   private fail(error: unknown) {
     const status = error instanceof ApiError ? error.status : 0;
     const message = error instanceof Error ? error.message : "No se pudo guardar.";
-    if (status === 409 && error instanceof ApiError && error.body.project) {
-      this.set({ kind: "conflict", theirs: error.body.project as Project });
+    if (status === 409 && error instanceof ApiError && error.body.current) {
+      this.set({ kind: "conflict", version: this.versionOf(error.body.current as Saved) });
     } else if (status >= 400 && status < 500) {
       this.set({ kind: "failed", message }); // Repetir lo mismo daría el mismo error.
     } else {
@@ -128,5 +131,82 @@ export class Autosaver {
   private set(state: SaveState) {
     this.state = state;
     this.onState(state);
+  }
+}
+
+/** Lo más urgente primero: es lo que se muestra cuando hay varios guardados a la vez. */
+const PRIORITY: SaveState["kind"][] = [
+  "conflict",
+  "failed",
+  "retrying",
+  "saving",
+  "pending",
+  "saved",
+];
+
+/** Reúne los guardados de un proyecto para tratarlos como uno solo. */
+export class SaverPool {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- cada guardado tiene su tipo.
+  private savers = new Map<string, Autosaver<any, any>>();
+  private states = new Map<string, SaveState>();
+
+  constructor(private readonly onState: (state: SaveState) => void = () => {}) {}
+
+  /** Crea un guardado, o sustituye al que hubiera con esa clave. */
+  add<Changes extends object, Saved>(
+    key: string,
+    version: number,
+    save: (version: number, changes: Partial<Changes>) => Promise<Saved>,
+    versionOf: (saved: Saved) => number,
+  ) {
+    this.savers.get(key)?.discard();
+    const saver: Autosaver<Changes, Saved> = new Autosaver(version, save, versionOf, (state) => {
+      if (this.savers.get(key) !== saver) return;
+      this.states.set(key, state);
+      this.report();
+    });
+    this.savers.set(key, saver);
+    this.states.delete(key);
+    return saver;
+  }
+
+  remove(key: string) {
+    this.savers.get(key)?.discard();
+    this.savers.delete(key);
+    this.states.delete(key);
+    this.report();
+  }
+
+  change(key: string, changes: object) {
+    this.savers.get(key)?.change(changes);
+  }
+
+  get dirty() {
+    return this.all.some((saver) => saver.dirty);
+  }
+
+  get safeToClose() {
+    return this.all.every((saver) => saver.safeToClose);
+  }
+
+  async flush(): Promise<boolean> {
+    return (await Promise.all(this.all.map((saver) => saver.flush()))).every(Boolean);
+  }
+
+  keepMine() {
+    for (const saver of this.all) saver.keepMine();
+  }
+
+  private get all() {
+    return [...this.savers.values()];
+  }
+
+  private report() {
+    const states = [...this.states.values()];
+    for (const kind of PRIORITY) {
+      const state = states.find((item) => item.kind === kind);
+      if (state) return this.onState(state);
+    }
+    this.onState({ kind: "saved" });
   }
 }

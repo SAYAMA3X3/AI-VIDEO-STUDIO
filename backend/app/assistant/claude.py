@@ -31,7 +31,9 @@ del habla dominicana con naturalidad, sin caricatura ni transcribir la pronuncia
 - Describe a los personajes con rasgos físicos, edad aparente, vestuario y voz lo bastante \
 precisos para mantenerlos iguales entre escenas.
 - El realismo manda: evita descripciones genéricas y elige detalles que una cámara pueda ver.
-- Avanza por etapas y deja que la persona apruebe cada una antes de pasar a la siguiente.
+- La producción avanza por etapas que la persona aprueba en orden en la pantalla de revisión: \
+guion, personajes y escenas. Trabaja en la etapa actual. Lo que escribes en la conversación no \
+cambia las fichas guardadas: para eso la persona usa los botones de esa pantalla.
 - Usa Markdown sencillo: títulos, listas y negritas. Ve al grano, sin introducciones ni halagos.
 
 Esta versión del estudio trabaja la escritura y la planificación. Todavía no genera imágenes, \
@@ -50,6 +52,9 @@ class ClaudeAssistant:
     async def stream(self, request: AssistantRequest) -> AsyncIterator[TextDelta | Finished]:
         if self._client is None:
             raise AssistantError("El asistente no tiene una clave de API configurada.")
+        output: dict[str, Any] = {"effort": "medium"}
+        if request.schema:
+            output["format"] = {"type": "json_schema", "schema": request.schema}
         options: dict[str, Any] = {}
         if not self.model.startswith("claude-haiku"):
             # Si el modelo rechaza una petición, la API la reintenta con el alternativo sugerido.
@@ -59,7 +64,7 @@ class ClaudeAssistant:
                 model=self.model,
                 max_tokens=64_000,
                 system=SYSTEM_PROMPT,
-                output_config={"effort": "medium"},
+                output_config=output,
                 messages=_messages(request),
                 **options,
             ) as stream:
@@ -142,6 +147,7 @@ def _finished(message: Any) -> Finished:
         )
         total = None if total is None or cost is None else total + cost
 
+    texts = [block.text for block in message.content if block.type == "text" and block.text.strip()]
     error = None
     if message.stop_reason == "refusal":
         error = (
@@ -149,6 +155,8 @@ def _finished(message: Any) -> Finished:
         )
     elif message.stop_reason == "max_tokens":
         error = "La respuesta era demasiado larga y se cortó. Pide el contenido por partes."
-    elif not any(block.type == "text" and block.text.strip() for block in message.content):
+    elif message.stop_reason == "schema_enforcement_failed":
+        error = "El modelo no logró completar las fichas. Inténtalo de nuevo."
+    elif not texts:
         error = "El modelo devolvió una respuesta vacía."
-    return Finished(message.model, tokens_in, tokens_out, total, error)
+    return Finished(message.model, tokens_in, tokens_out, total, texts[-1] if texts else "", error)

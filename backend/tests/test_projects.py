@@ -10,14 +10,14 @@ async def test_autosave_keeps_changes(client, project):
         f"/api/projects/{project['id']}",
         json={
             "version": 1,
-            "script": "INT. BAR\x00 - NOCHE",
+            "draft": "INT. BAR\x00 - NOCHE",
             "parameters": {**project["parameters"], "aspect_ratio": "9:16"},
         },
     )
     assert saved.status_code == 200
     assert saved.json()["version"] == 2
     detail = (await client.get(f"/api/projects/{project['id']}")).json()
-    assert detail["script"] == "INT. BAR - NOCHE"
+    assert detail["draft"] == "INT. BAR - NOCHE"
     assert detail["parameters"]["aspect_ratio"] == "9:16"
     assert detail["title"] == "Lluvia"
 
@@ -27,7 +27,7 @@ async def test_autosave_does_not_overwrite_another_window(client, project):
     await client.patch(url, json={"version": 1, "title": "Primera"})
     late = await client.patch(url, json={"version": 1, "title": "Segunda"})
     assert late.status_code == 409
-    assert late.json()["project"]["title"] == "Primera"
+    assert late.json()["current"]["title"] == "Primera"
     assert (await client.get(url)).json()["title"] == "Primera"
 
 

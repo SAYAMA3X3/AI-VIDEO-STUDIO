@@ -1,6 +1,6 @@
 "use client";
 
-import { MessagesSquare, SlidersHorizontal } from "lucide-react";
+import { ClipboardCheck, MessagesSquare, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import useSWR, { mutate } from "swr";
 import {
@@ -12,14 +12,26 @@ import {
   sendMessage,
   uploadAsset,
 } from "@/lib/api";
-import { Autosaver, type SaveState } from "@/lib/autosave";
+import { SaverPool, type SaveState } from "@/lib/autosave";
 import { usd } from "@/lib/format";
-import type { Asset, Changes, Message, ProjectDetail, StudioStatus } from "@/lib/types";
+import { STAGES, stageState } from "@/lib/stages";
+import type {
+  Asset,
+  Changes,
+  Message,
+  Project,
+  ProjectDetail,
+  StageId,
+  StudioStatus,
+} from "@/lib/types";
 import { Composer } from "./Composer";
 import { Conversation } from "./Conversation";
-import { ProductionPanel, type PanelTab } from "./ProductionPanel";
+import { ProductionPanel } from "./ProductionPanel";
+import { ReviewPane } from "./ReviewPane";
 import { SaveIndicator } from "./SaveIndicator";
+import { StageStrip } from "./StageStrip";
 import { Dialog, KeyMissing, Notice } from "./ui";
+import { useStages, watchStages } from "./useStages";
 
 /** Último guardado de cada proyecto al salir de su pantalla. */
 export const lastSave = new Map<string, Promise<unknown>>();
@@ -39,7 +51,6 @@ export function Workspace({
 
   const [title, setTitle] = useState(initial.title);
   const [parameters, setParameters] = useState(initial.parameters);
-  const [script, setScript] = useState(initial.script);
   const [draft, setDraft] = useState(initial.draft);
   const [messages, setMessages] = useState(initial.messages);
   const [assets, setAssets] = useState(initial.assets);
@@ -50,18 +61,36 @@ export function Workspace({
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(0);
-  const [view, setView] = useState<"chat" | "production">("chat");
-  const [tab, setTab] = useState<PanelTab>("parameters");
+  const [view, setView] = useState<"chat" | "review" | "production">("chat");
+  const [viewed, setViewed] = useState<StageId>(
+    STAGES[Math.min(initial.approved_stages, STAGES.length - 1)].id,
+  );
   const [proposal, setProposal] = useState<string | null>(null);
 
-  const [saver] = useState(
-    () =>
-      new Autosaver(
-        initial.version,
-        (version, changes) => saveProject(id, version, changes),
-        setSaveState,
-      ),
-  );
+  const [{ pool, saver }] = useState(() => {
+    const pool = new SaverPool(setSaveState);
+    const saver = pool.add<Changes, Project>(
+      "project",
+      initial.version,
+      (version, changes) => saveProject(id, version, changes),
+      (saved) => saved.version,
+    );
+    watchStages(pool, initial);
+    return { pool, saver };
+  });
+  const stages = useStages(initial, pool, setCost);
+  const hasContent: Record<StageId, boolean> = {
+    script: stages.script.trim() !== "",
+    characters: stages.characters.length > 0,
+    scenes: stages.scenes.length > 0,
+  };
+  const states = Object.fromEntries(
+    STAGES.map(({ id: stage }) => [
+      stage,
+      stageState(stage, stages.approved, hasContent[stage], stages.jobs[stage]),
+    ]),
+  ) as Record<StageId, ReturnType<typeof stageState>>;
+  const scriptOpen = stages.approved === 0 && !stages.running;
   const streaming = messages.some((message) => message.status === "streaming");
   const pending = assets.filter((asset) => asset.message_id === null);
 
@@ -74,21 +103,21 @@ export function Workspace({
     lastSave.delete(id);
     const beforeUnload = (event: BeforeUnloadEvent) => {
       // El navegador pide confirmación si cerrar ahora podría perder algo.
-      if (!saver.safeToClose) event.preventDefault();
-      if (saver.dirty) void saver.flush();
+      if (!pool.safeToClose) event.preventDefault();
+      if (pool.dirty) void pool.flush();
     };
     const hidden = () => {
-      if (document.visibilityState === "hidden" && saver.dirty) void saver.flush();
+      if (document.visibilityState === "hidden" && pool.dirty) void pool.flush();
     };
     window.addEventListener("beforeunload", beforeUnload);
     document.addEventListener("visibilitychange", hidden);
     return () => {
       window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("visibilitychange", hidden);
-      const last = saver.flush().then(() => mutate("/projects"));
+      const last = pool.flush().then(() => mutate("/projects"));
       lastSave.set(id, last);
     };
-  }, [id, saver]);
+  }, [id, pool]);
 
   // La lista lateral muestra el título: se actualiza cuando queda guardado.
   const savedKind = saveState.kind;
@@ -130,11 +159,14 @@ export function Workspace({
     setError(null);
     try {
       // El asistente lee la ficha guardada, así que primero se guarda todo.
-      if (!(await saver.flush())) {
+      if (!(await pool.flush())) {
         setError("No se envió el mensaje porque el proyecto aún no está guardado.");
         return;
       }
-      const result = await saver.exclusive(() => sendMessage(id, content));
+      const result = await saver.exclusive(
+        () => sendMessage(id, content),
+        ({ project }) => project,
+      );
       setDraft("");
       setMessages((all) => [...all, ...result.messages]);
       const questionId = result.messages[0].id;
@@ -181,12 +213,15 @@ export function Workspace({
     }
   }
 
+  function openStage(stage: StageId) {
+    setViewed(stage);
+    setView("review");
+  }
+
   function saveAsScript(text: string) {
-    setScript(text);
-    change({ script: text });
+    stages.editScript(text);
     setProposal(null);
-    setTab("script");
-    setView("production");
+    openStage("script");
   }
 
   return (
@@ -212,12 +247,13 @@ export function Workspace({
         <span className="text-sm text-muted tabular-nums" title="Gasto estimado del proyecto">
           {usd(cost)}
         </span>
-        <SaveIndicator state={saveState} onRetry={() => void saver.flush()} />
+        <SaveIndicator state={saveState} onRetry={() => void pool.flush()} />
         <div className="flex w-full rounded-md border border-line p-0.5 xl:hidden">
           {(
             [
               ["chat", "Conversación", MessagesSquare],
-              ["production", "Producción", SlidersHorizontal],
+              ["review", "Revisión", ClipboardCheck],
+              ["production", "Parámetros", SlidersHorizontal],
             ] as const
           ).map(([value, label, Icon]) => (
             <button
@@ -225,16 +261,18 @@ export function Workspace({
               type="button"
               aria-pressed={view === value}
               onClick={() => setView(value)}
-              className={`flex min-h-9 flex-1 items-center justify-center gap-2 rounded text-sm font-medium transition-colors ${
+              className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded text-sm font-medium transition-colors ${
                 view === value ? "bg-raised text-ink" : "text-silver"
               }`}
             >
-              <Icon className="size-4" aria-hidden />
+              <Icon className="hidden size-4 sm:block" aria-hidden />
               {label}
             </button>
           ))}
         </div>
       </header>
+
+      <StageStrip states={states} viewed={viewed} onView={openStage} />
 
       <div className="flex min-h-0 flex-1">
         <section
@@ -246,7 +284,11 @@ export function Workspace({
             onRetry={(message) =>
               attempt(async () => updateMessage(await retryMessage(message.id)))
             }
-            onUseAsScript={(text) => (script.trim() ? setProposal(text) : saveAsScript(text))}
+            onUseAsScript={
+              scriptOpen
+                ? (text) => (hasContent.script ? setProposal(text) : saveAsScript(text))
+                : undefined
+            }
             onSelectAsset={(asset: Asset) => {
               setSelected(asset.id);
               setView("production");
@@ -295,29 +337,45 @@ export function Workspace({
           </div>
         </section>
 
-        <div
-          className={`min-h-0 min-w-0 flex-1 overflow-y-auto border-line bg-panel xl:block xl:max-w-100 xl:border-l ${
+        <section
+          aria-label="Revisión de la etapa"
+          className={`min-h-0 min-w-0 flex-1 border-line bg-panel xl:block xl:max-w-95 xl:border-l 2xl:max-w-115 ${
+            view === "review" ? "block" : "hidden"
+          }`}
+        >
+          <ReviewPane
+            key={viewed}
+            projectId={id}
+            stage={viewed}
+            state={states[viewed]}
+            stages={stages}
+            hasContent={hasContent[viewed]}
+            configured={configured}
+            targetSeconds={parameters.duration_seconds}
+            onApproved={() => {
+              const next = STAGES[STAGES.findIndex((stage) => stage.id === viewed) + 1];
+              if (next) setViewed(next.id);
+            }}
+          />
+        </section>
+
+        <aside
+          aria-label="Parámetros"
+          className={`min-h-0 min-w-0 flex-1 overflow-y-auto border-line bg-panel xl:block xl:max-w-68 xl:border-l ${
             view === "production" ? "block" : "hidden"
           }`}
         >
           <ProductionPanel
-            tab={tab}
-            onTab={setTab}
             parameters={parameters}
             onParameters={(next) => {
               setParameters(next);
               change({ parameters: next });
             }}
-            script={script}
-            onScript={(next) => {
-              setScript(next);
-              change({ script: next });
-            }}
             assets={assets}
             selected={assets.find((asset) => asset.id === selected) ?? assets.at(-1) ?? null}
             onSelect={(asset) => setSelected(asset.id)}
           />
-        </div>
+        </aside>
       </div>
 
       {proposal !== null && (
@@ -331,7 +389,7 @@ export function Workspace({
               </button>
               <button
                 className="btn"
-                onClick={() => saveAsScript(`${script.trimEnd()}\n\n${proposal}`)}
+                onClick={() => saveAsScript(`${stages.script.trimEnd()}\n\n${proposal}`)}
               >
                 Añadir al final
               </button>
@@ -354,7 +412,7 @@ export function Workspace({
               <button className="btn" onClick={onReload}>
                 Cargar la otra versión
               </button>
-              <button className="btn btn-gold" onClick={() => saver.keepMine()}>
+              <button className="btn btn-gold" onClick={() => pool.keepMine()}>
                 Conservar mis cambios
               </button>
             </>

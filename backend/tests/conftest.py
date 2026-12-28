@@ -22,6 +22,7 @@ from sqlalchemy import text  # noqa: E402
 
 from app.assistant import get_assistant  # noqa: E402
 from app.assistant.base import AssistantError, Finished, TextDelta  # noqa: E402
+from app.assistant.jobs import stage_jobs  # noqa: E402
 from app.assistant.runner import runner  # noqa: E402
 from app.db import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
@@ -38,6 +39,7 @@ class ScriptedAssistant:
     def __init__(self):
         self.requests = []
         self.started = asyncio.Event()
+        self.text = "Escena 1. Llueve."
         self.failure: str | None = None
         self.gate: asyncio.Event | None = None
 
@@ -50,7 +52,7 @@ class ScriptedAssistant:
         if self.failure:
             raise AssistantError(self.failure)
         yield TextDelta("Llueve.")
-        yield Finished("test-model", 100, 20, Decimal("0.0125"))
+        yield Finished("test-model", 100, 20, Decimal("0.0125"), self.text)
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -66,6 +68,7 @@ async def schema():
 async def clean():
     yield
     await runner.shutdown()
+    await stage_jobs.shutdown()
     app.dependency_overrides.clear()
     async with SessionLocal.begin() as session:
         await session.execute(text("TRUNCATE projects, generations CASCADE"))

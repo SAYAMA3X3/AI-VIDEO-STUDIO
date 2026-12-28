@@ -9,6 +9,7 @@ import pytest
 
 from app.assistant.base import AssistantError, AssistantRequest, Finished, TextDelta, Turn
 from app.assistant.claude import ClaudeAssistant
+from app.assistant.stage_writer import _json_schema, _scenes_model
 
 
 def sse(*events):
@@ -80,6 +81,26 @@ async def test_request_and_cost():
     assert [m["role"] for m in seen["messages"]] == ["user", "system"]
     assert [b["type"] for b in seen["messages"][0]["content"]] == ["image", "text"]
     assert seen["fallbacks"] == "default"
+
+
+async def test_structured_request():
+    seen = {}
+
+    def handler(request):
+        seen.update(json.loads(request.content))
+        body = reply(stop_reason=stop, text="{}")
+        return httpx2.Response(200, text=body, headers={"content-type": "text/event-stream"})
+
+    stop = "end_turn"
+    schema = _json_schema(_scenes_model(["Ana"]))
+    request = AssistantRequest([Turn("user", "Hola")], "Ficha", schema)
+    events = [event async for event in assistant_with(handler).stream(request)]
+    assert seen["output_config"]["format"] == {"type": "json_schema", "schema": schema}
+    assert events[-1].text == "{}"
+
+    stop = "schema_enforcement_failed"
+    events = [event async for event in assistant_with(handler).stream(request)]
+    assert "no logró completar" in events[-1].error
 
 
 async def test_refusal_is_reported_with_its_cost():

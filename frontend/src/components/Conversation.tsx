@@ -15,7 +15,8 @@ export function Conversation({
 }: {
   messages: Message[];
   onRetry: (message: Message) => void;
-  onUseAsScript: (text: string) => void;
+  /** Sin definir cuando el guion ya está aprobado. */
+  onUseAsScript?: (text: string) => void;
   onSelectAsset: (asset: Asset) => void;
   canRetry: boolean;
 }) {
@@ -74,7 +75,7 @@ export function Conversation({
               )}
               {message.status !== "streaming" && (
                 <div className="mt-3 flex flex-wrap gap-2 empty:hidden">
-                  {message.content.trim() && message.status !== "error" && (
+                  {onUseAsScript && message.content.trim() && message.status !== "error" && (
                     <button className="btn" onClick={() => onUseAsScript(message.content.trim())}>
                       <FileText className="size-4" aria-hidden />
                       Usar como guion

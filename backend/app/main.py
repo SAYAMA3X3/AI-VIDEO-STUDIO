@@ -5,16 +5,19 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from .assistant.jobs import stage_jobs
 from .assistant.runner import mark_interrupted, runner
 from .config import get_settings
 from .db import engine
-from .routers import assets, messages, projects, system
+from .routers import assets, messages, projects, stages, system
+from .stages import StageLocked
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     await mark_interrupted()
     yield
+    await stage_jobs.shutdown()
     await runner.shutdown()
     await engine.dispose()
 
@@ -41,5 +44,11 @@ async def validation_error(_: Request, error: RequestValidationError) -> JSONRes
     return JSONResponse(status_code=422, content={"detail": f"Datos no válidos: {fields}."})
 
 
-for module in (projects, messages, assets, system):
+@app.exception_handler(StageLocked)
+async def stage_locked(_: Request, error: StageLocked) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": str(error)})
+
+
+# `stages` va al final: sus rutas genéricas no deben tapar las de los demás módulos.
+for module in (projects, messages, assets, system, stages):
     app.include_router(module.router)
