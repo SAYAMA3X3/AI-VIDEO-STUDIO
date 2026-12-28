@@ -1,3 +1,7 @@
+from sqlalchemy import update
+
+from app.db import SessionLocal
+from app.models import Project
 from app.storage import get_storage, original_key, vision_key
 
 
@@ -25,6 +29,13 @@ async def test_autosave_does_not_overwrite_another_window(client, project):
     assert late.status_code == 409
     assert late.json()["project"]["title"] == "Primera"
     assert (await client.get(url)).json()["title"] == "Primera"
+
+
+async def test_projects_saved_before_a_parameter_existed_use_its_default(client, project):
+    async with SessionLocal.begin() as session:
+        await session.execute(update(Project).values(parameters={"aspect_ratio": "9:16"}))
+    parameters = (await client.get(f"/api/projects/{project['id']}")).json()["parameters"]
+    assert (parameters["aspect_ratio"], parameters["accent"]) == ("9:16", "neutro")
 
 
 async def test_rejects_invalid_values(client, project):

@@ -22,7 +22,10 @@ async def follow(client, message_id):
 
 async def test_reply_is_streamed_saved_and_costed(client, project, assistant, png):
     await client.post(f"/api/projects/{project['id']}/assets", files={"file": ("a.png", png)})
-    await client.patch(f"/api/projects/{project['id']}", json={"version": 1, "draft": "Una"})
+    await client.patch(
+        f"/api/projects/{project['id']}",
+        json={"version": 1, "draft": "Una", "parameters": {"accent": "dominicano"}},
+    )
     sent = await send(client, project)
     assert sent.status_code == 202
     question, reply = sent.json()["messages"]
@@ -39,6 +42,7 @@ async def test_reply_is_streamed_saved_and_costed(client, project, assistant, pn
     request = assistant.requests[0]
     assert request.turns[0].images[0].startswith(b"\xff\xd8")
     assert "Formato: 16:9" in request.context
+    assert "español dominicano" in request.context
 
     history = (await client.get("/api/generations")).json()
     assert history["total_cost_usd"] == 0.0125

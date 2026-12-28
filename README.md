@@ -5,7 +5,7 @@ Estudio cinematográfico digital con inteligencia artificial.
 ## Qué funciona hoy
 
 - **Asistente creativo** en español, con la API real de Claude: convierte una idea en guion, personajes, escenas y diálogos. Escribe en vivo, se puede detener y reintentar, y sigue trabajando aunque recargues la página.
-- **Parámetros** de formato, duración, género, estilo y resolución, que el asistente tiene en cuenta.
+- **Parámetros** de formato, duración, género, estilo, acento de los diálogos (neutro o dominicano) y resolución, que el asistente tiene en cuenta.
 - **Imágenes de referencia** (JPG, PNG o WebP) que el asistente ve, con vista previa en el encuadre elegido.
 - **Guion** editable dentro de cada proyecto.
 - **Guardado automático**: reintenta si se cae la conexión y avisa si el proyecto cambió en otra ventana.

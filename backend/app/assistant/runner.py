@@ -15,6 +15,7 @@ from sqlalchemy import select, update
 
 from ..db import SessionLocal
 from ..models import Generation, Message, Project
+from ..schemas import Parameters
 from ..storage import get_storage, vision_key
 from .base import Assistant, AssistantError, AssistantRequest, Finished, TextDelta, Turn
 
@@ -33,6 +34,11 @@ GENRES = {
 LOOKS = {
     "cinematografico": "cinematográfico fotorrealista",
     "documental": "documental realista",
+}
+
+ACCENTS = {
+    "neutro": "español latino neutro",
+    "dominicano": "español dominicano",
 }
 
 
@@ -168,16 +174,17 @@ async def _build_request(message_id: uuid.UUID) -> AssistantRequest:
             ]
             turns.append(Turn(message.role, message.content.strip(), images))  # type: ignore[arg-type]
 
-        p = project.parameters
-        minutes, seconds = divmod(p["duration_seconds"], 60)
+        p = Parameters.model_validate(project.parameters)
+        minutes, seconds = divmod(p.duration_seconds, 60)
         context = (
             "Ficha actual del proyecto\n"
             f"- Título: {project.title}\n"
-            f"- Formato: {p['aspect_ratio']}\n"
+            f"- Formato: {p.aspect_ratio}\n"
             f"- Duración total: {minutes} min {seconds:02d} s\n"
-            f"- Género: {GENRES[p['genre']]}\n"
-            f"- Estilo visual: {LOOKS[p['look']]}\n"
-            f"- Resolución de entrega: {p['resolution']}\n\n"
+            f"- Género: {GENRES[p.genre]}\n"
+            f"- Estilo visual: {LOOKS[p.look]}\n"
+            f"- Resolución de entrega: {p.resolution}\n"
+            f"- Acento de los diálogos: {ACCENTS[p.accent]}\n\n"
         )
         if project.script.strip():
             context += f"Guion guardado en el proyecto:\n<guion>\n{project.script}\n</guion>"

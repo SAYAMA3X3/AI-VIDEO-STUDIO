@@ -6,6 +6,7 @@ export interface Parameters {
   genre: "accion" | "drama" | "romance" | "suspenso" | "ciencia_ficcion" | "documental";
   look: "cinematografico" | "documental";
   resolution: "1080p" | "2160p";
+  accent: "neutro" | "dominicano";
 }
 
 export interface Asset {

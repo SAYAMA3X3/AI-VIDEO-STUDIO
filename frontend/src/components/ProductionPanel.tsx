@@ -1,6 +1,6 @@
 "use client";
 
-import { ASPECTS, duration, frameSize, GENRES, LOOKS } from "@/lib/format";
+import { ACCENTS, ASPECTS, duration, frameSize, GENRES, LOOKS } from "@/lib/format";
 import { assetUrl } from "@/lib/api";
 import type { AspectRatio, Asset, Parameters } from "@/lib/types";
 
@@ -229,6 +229,13 @@ function ParametersForm({
         options={LOOKS}
         value={value.look}
         onChange={(look) => onChange({ ...value, look })}
+      />
+      <Choice
+        id="accent"
+        label="Acento de los diálogos"
+        options={ACCENTS}
+        value={value.accent}
+        onChange={(accent) => onChange({ ...value, accent })}
       />
       <Choice
         id="resolution"

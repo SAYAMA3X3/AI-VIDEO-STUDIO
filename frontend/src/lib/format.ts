@@ -14,6 +14,11 @@ export const LOOKS: Record<Parameters["look"], string> = {
   documental: "Documental",
 };
 
+export const ACCENTS: Record<Parameters["accent"], string> = {
+  neutro: "Latino neutro",
+  dominicano: "Dominicano",
+};
+
 export const ASPECTS: Record<AspectRatio, { label: string; hint: string; css: string }> = {
   "16:9": { label: "Horizontal", hint: "YouTube y cine", css: "16 / 9" },
   "9:16": { label: "Vertical", hint: "TikTok, Reels y Shorts", css: "9 / 16" },

@@ -28,6 +28,7 @@ class Parameters(BaseModel):
     )
     look: Literal["cinematografico", "documental"] = "cinematografico"
     resolution: Literal["1080p", "2160p"] = "1080p"
+    accent: Literal["neutro", "dominicano"] = "neutro"
 
 
 class ProjectCreate(BaseModel):
