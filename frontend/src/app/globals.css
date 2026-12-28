@@ -1,0 +1,194 @@
+@import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
+
+/* Identidad visual: todos los colores de la aplicación salen de aquí. */
+@theme {
+  --color-graphite: #0d0e10;
+  --color-panel: #16181b;
+  --color-raised: #1f2226;
+  --color-line: #2d3136;
+  --color-ink: #eeece6;
+  --color-silver: #b7bdc6;
+  --color-muted: #8e949d;
+  --color-gold: #cda75f;
+  --color-gold-bright: #e3c385;
+  --color-danger: #ee8d7d;
+  --color-ok: #93bd98;
+
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-graphite);
+    color: var(--color-ink);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  button:not(:disabled),
+  select:not(:disabled),
+  input[type="range"] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-gold) 35%, transparent);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
+  }
+}
+
+/* Títulos anchos, como los de un cartel de cine. */
+@utility wide {
+  font-stretch: 122%;
+  letter-spacing: -0.01em;
+}
+
+@utility field {
+  width: 100%;
+  border-radius: 6px;
+  border: 1px solid var(--color-line);
+  background: var(--color-graphite);
+  padding: 0.5rem 0.75rem;
+  color: var(--color-ink);
+  transition: border-color 150ms;
+  &:hover {
+    border-color: var(--color-muted);
+  }
+}
+
+@utility btn {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 6px;
+  border: 1px solid var(--color-line);
+  padding: 0 0.9rem;
+  font-size: 0.875rem;
+  font-weight: 550;
+  color: var(--color-silver);
+  white-space: nowrap;
+  transition:
+    background-color 150ms,
+    color 150ms,
+    border-color 150ms;
+  &:hover:not(:disabled) {
+    background: var(--color-raised);
+    color: var(--color-ink);
+  }
+  &:disabled {
+    opacity: 0.45;
+  }
+}
+
+@utility btn-gold {
+  border-color: transparent;
+  background: var(--color-gold);
+  color: var(--color-graphite);
+  &:hover:not(:disabled) {
+    background: var(--color-gold-bright);
+    color: var(--color-graphite);
+  }
+}
+
+@utility btn-icon {
+  width: 2.5rem;
+  padding: 0;
+}
+
+/* Texto con formato que escribe el asistente. */
+.script {
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+
+  & > * + * {
+    margin-top: 0.75rem;
+  }
+  & :is(h1, h2, h3, h4) {
+    margin-top: 1.5rem;
+    font-weight: 650;
+    line-height: 1.3;
+    font-stretch: 112%;
+  }
+  & > :first-child {
+    margin-top: 0;
+  }
+  & :is(h1, h2) {
+    font-size: 1.15rem;
+  }
+  & :is(ul, ol) {
+    padding-left: 1.25rem;
+  }
+  & ul {
+    list-style: disc;
+  }
+  & ol {
+    list-style: decimal;
+  }
+  & li + li {
+    margin-top: 0.3rem;
+  }
+  & li::marker {
+    color: var(--color-gold);
+  }
+  & strong {
+    font-weight: 650;
+  }
+  & blockquote {
+    border-left: 2px solid var(--color-gold);
+    padding-left: 0.9rem;
+    color: var(--color-silver);
+  }
+  & a {
+    color: var(--color-gold-bright);
+    text-decoration: underline;
+  }
+  & :is(pre, table) {
+    display: block;
+    overflow-x: auto;
+  }
+  & hr {
+    border-color: var(--color-line);
+  }
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.65);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@utility rise {
+  animation: rise 260ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
